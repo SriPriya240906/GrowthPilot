@@ -1,12 +1,10 @@
+/**
+ * REMOVED: All hardcoded content data.
+ * Content data must come from actual workflow execution.
+ * 
+ * @deprecated Use backend endpoints when implemented
+ */
+
 import type { ContentItem } from "@/lib/types";
 
-export const contentItems: ContentItem[] = [
-  { id: "ct-1", type: "social", title: "Weeknight Thali launch reel", platform: "Instagram", status: "pending_approval", scheduledFor: "2026-11-24T01:30:00Z", createdBy: "content", updatedAt: "2026-11-21T10:26:00Z", body: "Mon–Thu just got better. 🍛 Our new Weeknight Thali brings 8 small plates, fresh roti and dessert to one tray — $24, every weeknight from 5pm. Tag who you're bringing.", hashtags: ["portlandeats", "thali", "pdxfood", "weeknightdinner"] },
-  { id: "ct-2", type: "caption", title: "Chef Arjun's dal makhani story", platform: "Instagram", status: "draft", scheduledFor: null, createdBy: "content", updatedAt: "2026-11-21T09:40:00Z", body: "18 hours. That's how long Chef Arjun simmers our dal makhani — the way his grandmother did in Amritsar. Slow food, worth every minute.", hashtags: ["dalmakhani", "slowfood", "pdx"] },
-  { id: "ct-3", type: "blog", title: "A guide to regional thalis", platform: "Website blog", status: "pending_approval", scheduledFor: null, createdBy: "content", updatedAt: "2026-11-20T16:12:00Z", body: "A thali is more than a meal — it's a map of a region on a single plate. In this guide we walk through the thalis of Gujarat, Tamil Nadu and Bengal, what makes each one distinct, and how our Weeknight Thali borrows from all three...\n\nGujarati thalis balance sweet, sour and spicy, often with kadhi and fresh rotlis. South Indian thalis lean on rice, sambar, rasam and coconut-based sides. Bengali thalis showcase fish, mustard and delicate sweets..." },
-  { id: "ct-4", type: "campaign", title: "Weeknight Thali — ad copy set", platform: "Instagram Ads", status: "approved", scheduledFor: "2026-11-24T01:00:00Z", createdBy: "content", updatedAt: "2026-11-21T08:10:00Z", body: "Headline: Your new weeknight ritual\nPrimary: 8 small plates. One tray. $24. Mon–Thu from 5pm at Saffron Table.\nCTA: Reserve a table" },
-  { id: "ct-5", type: "social", title: "Google Post: Weeknight Thali", platform: "Google Business", status: "draft", scheduledFor: null, createdBy: "content", updatedAt: "2026-11-21T10:12:00Z", body: "New: Weeknight Thali, Mon–Thu from 5pm. Eight rotating small plates, fresh roti and dessert for $24. Reserve online or walk in." },
-  { id: "ct-6", type: "social", title: "Kitchen reel: tandoor at 6pm", platform: "Instagram", status: "scheduled", scheduledFor: "2026-11-22T02:00:00Z", createdBy: "content", updatedAt: "2026-11-20T18:00:00Z", body: "Fire's up. 🔥 Naan hits the tandoor at 6pm sharp — come see it puff.", hashtags: ["tandoor", "naan", "pdxeats"] },
-  { id: "ct-7", type: "blog", title: "Spice levels at Saffron Table: an FAQ", platform: "Website blog", status: "draft", scheduledFor: null, createdBy: "content", updatedAt: "2026-11-19T12:00:00Z", body: "Can I order mild? Absolutely. Every dish can be adjusted from 1 (gentle) to 5 (Chettinad fire). Here's how we think about heat..." },
-  { id: "ct-8", type: "caption", title: "Diwali tasting menu recap", platform: "Facebook", status: "approved", scheduledFor: null, createdBy: "content", updatedAt: "2026-11-05T10:00:00Z", body: "Thank you, Portland! 240 guests joined us for Diwali. Here are a few favorite moments from the night ✨" },
-];
+export const contentItems: ContentItem[] = [];

@@ -33,7 +33,10 @@ export function useAppStore() {
 
 export function useWorkspace() {
   const { state } = useAppStore();
-  return state.workspaces.find((w) => w.id === state.workspaceId) ?? state.workspaces[0]!;
+  if (!state.workspaceId) {
+    return null;
+  }
+  return state.workspaces.find((w) => w.id === state.workspaceId) ?? null;
 }
 
 export function usePendingApprovals() {

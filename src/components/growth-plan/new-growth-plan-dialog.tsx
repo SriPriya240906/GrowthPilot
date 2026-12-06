@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppStore, useWorkspace } from "@/store/app-store";
+import { useCreateGoal } from "@/services/use-create-goal";
+import { useStartWorkflow } from "@/hooks/use-workflow";
 import { focusAreaOptions, growthPlanSchema, timeframeOptions, type GrowthPlanForm } from "./growth-plan-schema";
 
 const goalTemplates = [
@@ -30,28 +32,76 @@ export function NewGrowthPlanDialog({ open, onOpenChange }: { open: boolean; onO
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const form = useForm<GrowthPlanForm>({ resolver: zodResolver(growthPlanSchema), defaultValues: defaults });
+  const createGoalMutation = useCreateGoal(workspace?.id ?? "");
+  const startWorkflowMutation = useStartWorkflow();
+
+  if (!workspace) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>No business selected</DialogTitle>
+            <DialogDescription>
+              Please select or create a business first to create a growth plan.
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   async function onSubmit(values: GrowthPlanForm) {
+    if (!workspace) {
+      toast.error("No business selected", {
+        description: "Please select or create a business first to create a growth plan.",
+      });
+      return;
+    }
+
     setSubmitting(true);
-    // Stand-in for POST /api/workspaces/:id/growth-plans → Orchestrator.
-    await new Promise((r) => setTimeout(r, 700));
-    dispatch({
-      type: "growthPlan/create",
-      plan: {
+    try {
+      // Create goal via API
+      const goal = await createGoalMutation.mutateAsync({
         goal: values.goal,
-        focusAreas: values.focusAreas.map((id) => focusAreaOptions.find((o) => o.id === id)?.label ?? id),
-        timeframe: values.timeframe,
-        monthlyBudget: values.monthlyBudget ? Number(values.monthlyBudget) : null,
+        focus_areas: values.focusAreas.map((id) => focusAreaOptions.find((o) => o.id === id)?.label ?? id),
+        timeframe: values.timeframe as "30 days" | "60 days" | "90 days" | "6 months",
+        monthly_budget: values.monthlyBudget ? Number(values.monthlyBudget) : null,
+        currency: "USD",
         notes: values.notes,
-      },
-    });
-    setSubmitting(false);
-    onOpenChange(false);
-    form.reset(defaults);
-    toast.success("Growth plan sent to the Orchestrator", {
-      description: "It's queued for planning. Nothing will be published without your approval.",
-    });
-    navigate({ to: "/agents/$agentId", params: { agentId: "orchestrator" } });
+      });
+
+      // Start workflow execution with the created goal and business IDs
+      const execution = await startWorkflowMutation.mutateAsync({
+        businessId: workspace.id,
+        goalId: goal.id,
+      });
+
+      // Also update local state for UI consistency
+      dispatch({
+        type: "growthPlan/create",
+        plan: {
+          goal: values.goal,
+          focusAreas: values.focusAreas.map((id) => focusAreaOptions.find((o) => o.id === id)?.label ?? id),
+          timeframe: values.timeframe,
+          monthlyBudget: values.monthlyBudget ? Number(values.monthlyBudget) : null,
+          notes: values.notes,
+        },
+      });
+
+      onOpenChange(false);
+      form.reset(defaults);
+      toast.success("Growth plan queued for Orchestrator", {
+        description: `Execution ${execution.id.slice(0, 8)} started. Live agent updates will appear shortly.`,
+      });
+
+      // Navigate to agents page to see all 8 agents and live progress
+      navigate({ to: "/agents" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to create growth plan";
+      toast.error("Could not create growth plan", { description: message });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (

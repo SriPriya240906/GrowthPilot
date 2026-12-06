@@ -15,7 +15,7 @@ export type AgentId =
   | "campaign"
   | "performance";
 
-export type AgentStatus = "running" | "idle" | "waiting" | "error" | "completed";
+export type AgentStatus = "running" | "queued" | "idle" | "waiting" | "error" | "completed" | "skipped";
 export type TaskStatus = "queued" | "running" | "completed" | "failed" | "waiting_approval" | "retrying";
 export type Priority = "high" | "medium" | "low";
 export type Severity = "critical" | "high" | "medium" | "low";
@@ -47,6 +47,8 @@ export interface Agent {
   tasksCompleted: number;
   successRate: number; // 0-100
   avgDurationMin: number;
+  summary?: string;
+  error?: string;
 }
 
 export interface AgentTask {

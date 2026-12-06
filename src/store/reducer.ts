@@ -1,19 +1,14 @@
 /**
- * Mutable workspace state (approvals, strategies, content, campaigns, tasks, activity).
- * Pure reducer so rules — especially the human-approval gate — are testable and can
- * later be mirrored by API mutations against the FastAPI backend.
+ * Mutable workspace state.
+ * 
+ * IMPORTANT: Initialized with EMPTY state only.
+ * All data must come from backend API endpoints.
+ * No demo/sample data, no fallback to hardcoded values.
  */
-import { agentTasks, agents } from "@/data/agents";
-import { approvalRequests } from "@/data/approvals";
-import { campaigns } from "@/data/campaigns";
-import { contentItems } from "@/data/content";
-import { activityEvents } from "@/data/operations";
-import { integrations } from "@/data/settings";
-import { strategies } from "@/data/strategy";
-import { workspaces } from "@/data/workspace";
 import type {
   ActivityEvent,
   Agent,
+  AgentId,
   AgentTask,
   ApprovalRequest,
   ApprovalStatus,
@@ -22,12 +17,13 @@ import type {
   GrowthPlan,
   Integration,
   Strategy,
+  TaskStatus,
   Workspace,
 } from "@/lib/types";
 
 export interface AppState {
   workspaces: Workspace[];
-  workspaceId: string;
+  workspaceId: string | null;
   agents: Agent[];
   tasks: AgentTask[];
   activity: ActivityEvent[];
@@ -40,17 +36,17 @@ export interface AppState {
 }
 
 export const initialState: AppState = {
-  workspaces,
-  workspaceId: workspaces[0]!.id,
-  agents,
-  tasks: agentTasks,
-  activity: activityEvents,
-  approvals: approvalRequests,
-  strategies,
-  content: contentItems,
-  campaigns,
+  workspaces: [],
+  workspaceId: null,
+  agents: [],
+  tasks: [],
+  activity: [],
+  approvals: [],
+  strategies: [],
+  content: [],
+  campaigns: [],
   growthPlans: [],
-  integrations,
+  integrations: [],
 };
 
 /** Meta every mutation carries so the reducer stays pure (no clocks or random ids inside). */
@@ -63,6 +59,7 @@ export type Decision = Exclude<ApprovalStatus, "pending">;
 
 export type Action =
   | { type: "workspace/select"; workspaceId: string }
+  | { type: "workspace/set-list"; workspaces: Workspace[] }
   | { type: "workspace/update"; patch: Partial<Omit<Workspace, "id">> }
   | { type: "approval/decide"; approvalId: string; decision: Decision; note?: string; meta: Meta }
   | { type: "strategy/decide"; strategyId: string; status: Strategy["status"]; meta: Meta }
@@ -71,7 +68,17 @@ export type Action =
   | { type: "content/requestApproval"; contentId: string; meta: Meta }
   | { type: "campaign/update"; campaignId: string; patch: Partial<Pick<Campaign, "budget">> }
   | { type: "campaign/requestApproval"; campaignId: string; meta: Meta }
-  | { type: "growthPlan/create"; plan: Omit<GrowthPlan, "id" | "createdAt" | "status">; meta: Meta };
+  | { type: "growthPlan/create"; plan: Omit<GrowthPlan, "id" | "createdAt" | "status">; meta: Meta }
+  // Real backend integration actions
+  | { type: "workflow/update"; execution: any; meta: Meta }
+  | { type: "approvals/set"; approvals: ApprovalRequest[]; meta: Meta }
+  | { type: "tasks/updateFromExecution"; agentResults: Record<string, any>; executionHistory: any[]; meta: Meta }
+  // New integration hook actions
+  | { type: "workflow/updateAgents"; agents: Agent[] }
+  | { type: "workflow/updateTasks"; tasks: AgentTask[] }
+  | { type: "workflow/updateActivity"; activities: ActivityEvent[] }
+  | { type: "workflow/updateApprovals"; approvals: ApprovalRequest[] }
+  | { type: "workflow/reset" };
 
 const decisionLabel: Record<Decision, string> = {
   approved: "approved",
@@ -90,7 +97,24 @@ function withdrawPending(approvals: ApprovalRequest[], contentId: string) {
 export function appReducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case "workspace/select":
-      return { ...state, workspaceId: action.workspaceId };
+      if (state.workspaceId === action.workspaceId) return state;
+      return {
+        ...state,
+        workspaceId: action.workspaceId,
+        agents: [],
+        tasks: [],
+        activity: [],
+        approvals: [],
+      };
+
+    case "workspace/set-list": {
+      const newState = { ...state, workspaces: action.workspaces };
+      // If no current workspace selected or current is not in list, select first
+      if (!state.workspaceId || !action.workspaces.find((w) => w.id === state.workspaceId)) {
+        newState.workspaceId = action.workspaces[0]?.id ?? null;
+      }
+      return newState;
+    }
 
     case "workspace/update":
       return {
@@ -104,7 +128,13 @@ export function appReducer(state: AppState, action: Action): AppState {
       const { decision, meta } = action;
 
       const approvals = state.approvals.map((a) =>
-        a.id === approval.id ? { ...a, status: decision, reviewerNote: action.note } : a,
+        a.id === approval.id
+          ? {
+            ...a,
+            status: decision,
+            ...(action.note !== undefined ? { reviewerNote: action.note } : {}),
+          }
+          : a,
       );
 
       let campaigns = state.campaigns;
@@ -143,7 +173,7 @@ export function appReducer(state: AppState, action: Action): AppState {
             agentId: "user",
             kind,
             message: `You ${decisionLabel[decision]} "${approval.title}"`,
-            detail: action.note || undefined,
+            ...(action.note ? { detail: action.note } : {}),
             status: decision === "approved" ? "success" : decision === "rejected" ? "failed" : "pending",
           }),
           ...state.activity,
@@ -177,7 +207,7 @@ export function appReducer(state: AppState, action: Action): AppState {
         content: state.content.map((c) =>
           c.id === action.contentId
             ? // Editing approved content sends it back to draft — it must be re-approved.
-              { ...c, ...action.patch, status: "draft", updatedAt: action.meta.at }
+            { ...c, ...action.patch, status: "draft", updatedAt: action.meta.at }
             : c,
         ),
       };
@@ -306,7 +336,160 @@ export function appReducer(state: AppState, action: Action): AppState {
       };
     }
 
+    // Real backend integration handlers
+    case "workflow/update": {
+      // Map backend WorkflowExecution to frontend state
+      const execution = action.execution;
+      const stateSnapshot = execution.state_snapshot || {};
+      const agentResults = execution.agent_results || {};
+
+      // Extract execution history for activity feed
+      const executionHistory = stateSnapshot.execution_history || [];
+      const tasks: AgentTask[] = executionHistory
+        .filter((h: any) => h.agent && h.event)
+        .map((h: any, idx: number) => ({
+          id: `task-${idx}`,
+          agentId: mapAgentName(h.agent),
+          title: h.event,
+          status: mapExecutionEventToStatus(h.event) as any,
+          progress: 0,
+          startedAt: execution.started_at || action.meta.at,
+          updatedAt: action.meta.at,
+          output: h.output,
+          error: h.error,
+        }));
+
+      return {
+        ...state,
+        tasks,
+      };
+    }
+
+    case "approvals/set": {
+      // Map backend ApprovalRequestResponse to frontend ApprovalRequest
+      // Backend response has different field names than frontend type
+      const approvals = (action.approvals as any[]).map((a) => ({
+        id: a.id,
+        title: a.title,
+        agentId: mapAgentName(a.agent),
+        reason: a.description,
+        proposal: JSON.stringify(a.details || {}).slice(0, 180) + "...",
+        platform: (a.details as any)?.platform || "unknown",
+        impact: (a.details as any)?.impact || "Unknown impact",
+        risk: ((a.details as any)?.risk as "high" | "medium" | "low") || "medium",
+        status: (a.status === "pending" ? "pending" : a.status === "approved" ? "approved" : "rejected") as ApprovalStatus,
+        requestedAt: a.created_at,
+        relatedType: (a.approval_type as "content" | "campaign" | "strategy" | "action") || "action",
+        relatedId: a.execution_id,
+        reviewerNote: a.approval_reason,
+      })) as ApprovalRequest[];
+
+      return {
+        ...state,
+        approvals,
+      };
+    }
+
+    case "tasks/updateFromExecution": {
+      // Update tasks from agent results and execution history
+      const agentResults = action.agentResults || {};
+      const executionHistory = action.executionHistory || [];
+
+      const updatedTasks: AgentTask[] = Object.entries(agentResults)
+        .map(([agentName, result]: [string, any]) => ({
+          id: `${agentName}-task`,
+          agentId: mapAgentName(agentName),
+          title: result.summary || `${agentName} analysis`,
+          status: mapAgentStatus(result.status),
+          progress: result.status === "completed" ? 100 : result.status === "running" ? 50 : 0,
+          startedAt: action.meta.at,
+          updatedAt: action.meta.at,
+          output: JSON.stringify(result.findings || []),
+          error: result.errors?.[0],
+        }));
+
+      return {
+        ...state,
+        tasks: updatedTasks,
+      };
+    }
+
+    // Real-time workflow integration handlers
+    case "workflow/updateAgents": {
+      return {
+        ...state,
+        agents: action.agents,
+      };
+    }
+
+    case "workflow/updateTasks": {
+      return {
+        ...state,
+        tasks: action.tasks,
+      };
+    }
+
+    case "workflow/updateActivity": {
+      return {
+        ...state,
+        activity: action.activities,
+      };
+    }
+
+    case "workflow/updateApprovals": {
+      return {
+        ...state,
+        approvals: action.approvals,
+      };
+    }
+
+    case "workflow/reset": {
+      return {
+        ...state,
+        agents: [],
+        tasks: [],
+        activity: [],
+        approvals: [],
+      };
+    }
+
     default:
       return state;
   }
+}
+
+/** Map backend agent names to frontend AgentId */
+function mapAgentName(backendName: string): AgentId {
+  const map: Record<string, AgentId> = {
+    market_research: "market-research",
+    business_audit: "business-audit",
+    seo_geo: "seo-geo",
+    strategy: "strategy",
+    content_creation: "content",
+    campaign_execution: "campaign",
+    performance_optimization: "performance",
+    orchestrator: "orchestrator",
+  };
+  return map[backendName] || ("orchestrator" as AgentId);
+}
+
+/** Map backend agent status to frontend TaskStatus */
+function mapAgentStatus(status: string): TaskStatus {
+  const map: Record<string, TaskStatus> = {
+    running: "running",
+    completed: "completed",
+    failed: "failed",
+    skipped: "queued",
+    pending: "queued",
+  };
+  return map[status] || "queued";
+}
+
+/** Map execution history event to task status */
+function mapExecutionEventToStatus(event: string): TaskStatus {
+  if (event.includes("failed")) return "failed";
+  if (event.includes("completed")) return "completed";
+  if (event.includes("running")) return "running";
+  if (event.includes("skipped")) return "queued";
+  return "queued";
 }

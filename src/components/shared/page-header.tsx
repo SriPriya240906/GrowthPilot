@@ -7,7 +7,7 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
-  sample = true,
+  sample = false,
 }: {
   title: string;
   description?: ReactNode;

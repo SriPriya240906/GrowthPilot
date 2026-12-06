@@ -1,10 +1,10 @@
+/**
+ * REMOVED: All hardcoded approval data.
+ * Approval data must come from actual workflow execution via backend API.
+ * 
+ * @deprecated Use backend /api/v1/workflows/approvals endpoints instead
+ */
+
 import type { ApprovalRequest } from "@/lib/types";
 
-export const approvalRequests: ApprovalRequest[] = [
-  { id: "ap-1", title: "Launch Instagram campaign: Weeknight Thali", agentId: "campaign", reason: "Strategy 'Launch a Weeknight Thali offer' calls for a 7-day paid push to fill weekday tables.", proposal: "Reel + 3 stories · $300 budget over 7 days · 2-mile radius · Starts Mon Nov 24", platform: "Instagram Ads", impact: "Est. 35–60 extra weekday reservations", risk: "medium", status: "pending", requestedAt: "2026-11-21T10:05:00Z", relatedType: "campaign", relatedId: "cp-1" },
-  { id: "ap-2", title: "Publish blog: A guide to regional thalis", agentId: "content", reason: "Targets 'thali portland' (880/mo) and fills a content gap no competitor covers.", proposal: "1,450-word article with 4 internal links to the menu page.", platform: "Website blog", impact: "Supports ranking for 3 high-opportunity keywords", risk: "low", status: "pending", requestedAt: "2026-11-21T09:45:00Z", relatedType: "content", relatedId: "ct-3" },
-  { id: "ap-3", title: "Post reel: Weeknight Thali launch", agentId: "content", reason: "Organic companion to the paid campaign, scheduled for peak evening engagement.", proposal: "\"Mon–Thu just got better. 🍛 Our new Weeknight Thali…\" — scheduled Sun 5:30pm", platform: "Instagram", impact: "Reach existing 3.2k followers", risk: "low", status: "pending", requestedAt: "2026-11-21T10:26:00Z", relatedType: "content", relatedId: "ct-1" },
-  { id: "ap-4", title: "Update opening hours on Yelp & TripAdvisor", agentId: "business-audit", reason: "Hours are inconsistent across directories, which can send diners away.", proposal: "Set Fri–Sat close to 11pm and Sun–Thu to 10pm on both listings.", platform: "Yelp, TripAdvisor", impact: "Removes a high-severity audit issue", risk: "low", status: "pending", requestedAt: "2026-11-21T08:55:00Z", relatedType: "action" },
-  { id: "ap-5", title: "Send Diwali tasting menu email", agentId: "campaign", reason: "Festival dinner needed 80 bookings.", proposal: "Two-touch email to 1,200 past guests.", platform: "Email", impact: "Sold out — 74 bookings", risk: "low", status: "approved", requestedAt: "2026-11-01T16:00:00Z", relatedType: "campaign", relatedId: "cp-4", reviewerNote: "Looks great." },
-  { id: "ap-6", title: "Run 'Free dessert' Facebook ad", agentId: "campaign", reason: "Test incentive to drive first visits.", proposal: "$200 budget, free dessert with any main.", platform: "Facebook Ads", impact: "Est. 50 first-time visits", risk: "medium", status: "rejected", requestedAt: "2026-11-18T12:00:00Z", relatedType: "campaign", reviewerNote: "Margin concerns — revisit in January." },
-];
+export const approvalRequests: ApprovalRequest[] = [];

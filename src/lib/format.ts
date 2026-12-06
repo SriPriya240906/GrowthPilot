@@ -38,11 +38,14 @@ export function formatShortDate(iso: string) {
 }
 
 /**
- * Relative time against the sample "now". Items created during the session
- * (newer than SAMPLE_NOW) read as "Just now".
+ * Relative time against the current clock (or an explicit reference ISO timestamp).
  */
-export function timeAgo(iso: string, now: string = SAMPLE_NOW) {
-  const diffSec = Math.round((new Date(now).getTime() - new Date(iso).getTime()) / 1000);
+export function timeAgo(iso: string, now?: string) {
+  if (!iso) return "Never";
+  const targetMs = new Date(iso).getTime();
+  if (!Number.isFinite(targetMs) || targetMs <= 0) return "Never";
+  const nowMs = now ? new Date(now).getTime() : Date.now();
+  const diffSec = Math.round((nowMs - targetMs) / 1000);
   if (diffSec < 60) return "Just now";
   const min = Math.round(diffSec / 60);
   if (min < 60) return `${min} min ago`;

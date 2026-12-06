@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, RefreshCcw } from "lucide-react";
 
-import type { Agent, AgentId } from "@/lib/types";
+import type { Agent, AgentId, AgentStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "./agent-avatar";
 import { agentShortNames } from "./agent-meta";
@@ -13,12 +13,14 @@ const stages: { label: string; ids: AgentId[] }[] = [
   { label: "Optimize", ids: ["performance"] },
 ];
 
-const statusRing = {
+const statusRing: Record<AgentStatus, string> = {
   running: "ring-primary/40",
+  queued: "ring-info/40",
   waiting: "ring-warning/50",
   error: "ring-danger/50",
   completed: "ring-success/40",
   idle: "ring-border",
+  skipped: "ring-border",
 };
 
 function Node({ agent }: { agent: Agent }) {

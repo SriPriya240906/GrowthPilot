@@ -16,10 +16,12 @@ type Entry = { label: string; variant: Variant; dot?: boolean };
 
 const agentStatus: Record<AgentStatus, Entry> = {
   running: { label: "Running", variant: "primary", dot: true },
+  queued: { label: "Queued", variant: "info" },
   idle: { label: "Idle", variant: "muted" },
-  waiting: { label: "Waiting", variant: "warning" },
-  error: { label: "Error", variant: "danger" },
+  waiting: { label: "Waiting for Approval", variant: "warning" },
+  error: { label: "Failed", variant: "danger" },
   completed: { label: "Completed", variant: "success" },
+  skipped: { label: "Skipped", variant: "muted" },
 };
 
 const taskStatus: Record<TaskStatus, Entry> = {
